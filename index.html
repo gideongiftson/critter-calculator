@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f8efd9" />
+  <title>Critter Calculator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Nunito:wght@600;700;800;900&display=swap');
+    :root { --ink:#382c32; --cream:#fffaf0; --pink:#f3a8a3; --coral:#ec8174; --mint:#a8cbb1; --yellow:#f4ce78; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:28px 16px; color:var(--ink); font-family:Nunito,system-ui,sans-serif; background-color:#f8efd9; background-image:radial-gradient(#dfc99e 1px,transparent 1px); background-size:18px 18px; }
+    .scene { width:min(100%, 430px); }
+    .topline { display:flex; align-items:center; justify-content:space-between; margin:0 10px 12px; }
+    .brand { font-size:14px; font-weight:900; letter-spacing:.17em; text-transform:uppercase; color:#887461; }
+    .sound { border:0; background:transparent; color:#887461; font:800 12px Nunito,sans-serif; cursor:pointer; padding:8px; }
+    .sound:hover { color:var(--coral) }
+    .calculator { padding:20px; border:3px solid var(--ink); border-radius:30px; background:var(--cream); box-shadow:0 9px 0 #d9c6a5, 0 16px 32px #5944341c; }
+    .display { height:116px; padding:15px 18px 13px; margin-bottom:17px; display:flex; flex-direction:column; justify-content:space-between; text-align:right; border:2px solid #dfd4c1; border-radius:20px; background:#f4f0e7; box-shadow:inset 0 3px 8px #41362b10; overflow:hidden; }
+    .display-label { text-align:left; font-size:11px; font-weight:900; letter-spacing:.13em; text-transform:uppercase; color:#a99a85; }
+    .expression { height:20px; color:#9b8e7d; font:500 15px 'DM Mono',monospace; white-space:nowrap; overflow:hidden; }
+    .result { width:100%; border:0; background:none; outline:none; text-align:right; color:var(--ink); font:500 clamp(30px, 9vw, 43px) 'DM Mono',monospace; }
+    .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; }
+    .key { position:relative; height:69px; border:2.5px solid var(--ink); border-radius:20px; color:var(--ink); background:#f5eee1; box-shadow:0 5px 0 var(--ink); cursor:pointer; font:900 21px Nunito,sans-serif; transition:transform .13s ease, box-shadow .13s ease, background .13s ease; -webkit-tap-highlight-color:transparent; }
+    .key:hover { transform:translateY(-3px) rotate(-2deg); box-shadow:0 8px 0 var(--ink); }
+    .key:active, .key.pressed { transform:translateY(4px) scale(.97); box-shadow:0 1px 0 var(--ink); }
+    .key:focus-visible, .sound:focus-visible { outline:3px solid #df9d42; outline-offset:4px; }
+    .key.utility { background:#f3d9d0; }
+    .key.operator { background:#f6dfa1; }
+    .key.equals { background:#a9ccb2; font-size:26px; }
+    .key.zero { grid-column:span 2; }
+    .key.decimal { background:#e5d9c4; }
+    .face { position:absolute; left:50%; top:50%; width:31px; height:23px; transform:translate(-50%,-34%); pointer-events:none; }
+    .eye { position:absolute; top:7px; width:4px; height:5px; border-radius:50%; background:var(--ink); animation:blink 4.8s infinite; }
+    .eye.left { left:7px } .eye.right { right:7px }
+    .snout { position:absolute; left:50%; top:13px; width:5px; height:4px; transform:translateX(-50%); border-radius:50% 50% 60% 60%; background:#9b6262; }
+    .mouth { position:absolute; left:50%; top:16px; width:7px; height:4px; transform:translateX(-50%); border-bottom:1.5px solid var(--ink); border-radius:0 0 8px 8px; }
+    .ear { position:absolute; top:-4px; width:11px; height:12px; border:2px solid var(--ink); background:var(--pink); border-radius:80% 20% 60% 30%; }
+    .ear.left { left:0; transform:rotate(-25deg) } .ear.right { right:0; transform:scaleX(-1) rotate(-25deg) }
+    .key.operator .face, .key.utility .face { opacity:.78; transform:translate(-50%,-38%) scale(.76); }
+    .key.equals .face { transform:translate(-50%,-36%) scale(.88); }
+    .key.equals .ear { background:var(--yellow); }
+    .key.utility .ear { background:#eaa39c; }
+    .key .glyph { position:relative; z-index:1; }
+    .key:not(.number) .face { opacity:.7; }
+    .key.zero .face { margin-left:20px; }
+    .caption { text-align:center; color:#8a7864; font-size:12px; font-weight:800; margin:19px 0 0; letter-spacing:.025em; }
+    @keyframes blink { 0%,46%,49%,100%{transform:scaleY(1)} 47%,48%{transform:scaleY(.12)} }
+    @keyframes wiggle { 0%,100%{transform:translate(-50%,-34%) rotate(0)} 35%{transform:translate(-50%,-34%) rotate(-8deg)} 70%{transform:translate(-50%,-34%) rotate(8deg)} }
+    .key:hover .face { animation:wiggle .38s ease-in-out; }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+    @media(max-width:380px) { .calculator{padding:15px}.keys{gap:9px}.key{height:62px;border-radius:17px}.display{height:105px} }
+  </style>
+</head>
+<body>
+  <main class="scene">
+    <div class="topline"><div class="brand">Critter Calculator</div><button class="sound" id="sound" aria-pressed="false">♪ SOUND OFF</button></div>
+    <section class="calculator" aria-label="Calculator">
+      <div class="display" aria-live="polite">
+        <div class="display-label">Little math helper</div>
+        <div class="expression" id="expression"></div>
+        <input class="result" id="result" value="0" aria-label="Display" readonly />
+      </div>
+      <div class="keys" id="keys">
+        <button class="key utility" data-action="clear" aria-label="Clear"><span class="glyph">AC</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key utility" data-action="sign" aria-label="Change sign"><span class="glyph">+/−</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key utility" data-action="percent" aria-label="Percent"><span class="glyph">%</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key operator" data-op="÷" aria-label="Divide"><span class="glyph">÷</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="7"><span class="glyph">7</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="8"><span class="glyph">8</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="9"><span class="glyph">9</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key operator" data-op="×" aria-label="Multiply"><span class="glyph">×</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="4"><span class="glyph">4</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="5"><span class="glyph">5</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="6"><span class="glyph">6</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key operator" data-op="−" aria-label="Subtract"><span class="glyph">−</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="1"><span class="glyph">1</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="2"><span class="glyph">2</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key number" data-num="3"><span class="glyph">3</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key operator" data-op="+" aria-label="Add"><span class="glyph">+</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key zero number" data-num="0"><span class="glyph">0</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key decimal" data-action="decimal" aria-label="Decimal"><span class="glyph">.</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+        <button class="key equals" data-action="equals" aria-label="Equals"><span class="glyph">=</span><span class="face"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="snout"></i><i class="mouth"></i></span></button>
+      </div>
+    </section>
+    <p class="caption">Tap a little face to do some big math ✿</p>
+  </main>
+  <script>
+    const result = document.querySelector('#result');
+    const expression = document.querySelector('#expression');
+    const keys = document.querySelector('#keys');
+    let current = '0', previous = null, operator = null, fresh = false, soundOn = false;
+    const render = () => { result.value = current; };
+    function inputNumber(n) {
+      if (fresh || current === '0' || current === 'Oops!') { current = n; fresh = false; }
+      else if (current.replace('-', '').replace('.', '').length < 12) current += n;
+      render();
+    }
+    function calculate() {
+      if (previous === null || !operator) return;
+      const a = Number(previous), b = Number(current); let value;
+      if (operator === '+') value = a + b;
+      if (operator === '−') value = a - b;
+      if (operator === '×') value = a * b;
+      if (operator === '÷') value = b === 0 ? NaN : a / b;
+      expression.textContent = `${format(a)} ${operator} ${format(b)} =`;
+      current = Number.isFinite(value) ? String(Number(value.toPrecision(10))) : 'Oops!';
+      previous = null; operator = null; fresh = true; render();
+    }
+    function format(n) { return new Intl.NumberFormat('en-US',{maximumFractionDigits:8}).format(n); }
+    function chooseOperator(op) {
+      if (operator && !fresh) calculate();
+      previous = current; operator = op; fresh = true;
+      expression.textContent = `${format(Number(previous))} ${op}`;
+    }
+    function act(action) {
+      if (action === 'clear') { current='0'; previous=null; operator=null; fresh=false; expression.textContent=''; }
+      if (action === 'decimal' && current !== 'Oops!') { if(fresh){current='0.';fresh=false;} else if(!current.includes('.')) current+='.'; }
+      if (action === 'sign' && current !== '0' && current !== 'Oops!') current = current.startsWith('-') ? current.slice(1) : '-'+current;
+      if (action === 'percent' && current !== 'Oops!') current = String(Number(current)/100);
+      if (action === 'equals') calculate();
+      render();
+    }
+    function press(key) {
+      if (key.dataset.num !== undefined) inputNumber(key.dataset.num);
+      else if (key.dataset.op) chooseOperator(key.dataset.op);
+      else if (key.dataset.action) act(key.dataset.action);
+      if (soundOn) { try { const ctx = new (window.AudioContext||window.webkitAudioContext)(); const osc=ctx.createOscillator(), gain=ctx.createGain(); osc.frequency.value=520; gain.gain.value=.035; osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime+.045); osc.onended=()=>ctx.close(); } catch {} }
+    }
+    keys.addEventListener('click', e => { const key=e.target.closest('button'); if(key) press(key); });
+    document.addEventListener('keydown', e => {
+      const map={'/':'÷','*':'×','-':'−','+':'+','Enter':'=','=':'=','Escape':'clear','Backspace':'backspace','%':'percent'};
+      if (/^[0-9]$/.test(e.key)) inputNumber(e.key);
+      else if(e.key==='.') act('decimal');
+      else if(map[e.key]) { e.preventDefault(); const v=map[e.key]; if(v==='=') act('equals'); else if(v==='clear') act('clear'); else if(v==='backspace'){current=current.length>1?current.slice(0,-1):'0';render();} else if(v==='percent') act('percent'); else chooseOperator(v); }
+    });
+    document.querySelector('#sound').addEventListener('click', e=>{soundOn=!soundOn;e.currentTarget.textContent=soundOn?'♪ SOUND ON':'♪ SOUND OFF';e.currentTarget.setAttribute('aria-pressed',soundOn);});
+  </script>
+</body>
+</html>
